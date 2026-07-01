@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMS Notifications – Test UI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #222; padding: 2rem; }
+    h1 { font-size: 1.4rem; margin-bottom: 1.5rem; color: #c00; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+    .card { background: #fff; border-radius: 8px; padding: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .card h2 { font-size: 1rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid #f0f0f0; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem; color: #555; }
+    input { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem; margin-bottom: 0.75rem; }
+    input:focus { outline: none; border-color: #c00; }
+    button { width: 100%; padding: 0.6rem; background: #c00; color: #fff; border: none; border-radius: 4px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+    button:hover { background: #a00; }
+    .response { margin-top: 1rem; background: #f8f8f8; border: 1px solid #e0e0e0; border-radius: 4px; padding: 0.75rem; font-size: 0.8rem; font-family: monospace; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto; display: none; }
+    .response.success { border-color: #4caf50; background: #f0fff0; }
+    .response.error { border-color: #f44336; background: #fff0f0; }
+    .hint { font-size: 0.75rem; color: #888; margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body>
+  <h1>SMS Notifications – Test UI</h1>
+  <div class="grid">
+
+    <!-- Create Property -->
+    <div class="card">
+      <h2>1. Create a Property</h2>
+      <p class="hint">The host creates a vacation rental listing.</p>
+      <label>Property Name</label>
+      <input id="prop-name" type="text" placeholder="Beach House" />
+      <label>Address</label>
+      <input id="prop-address" type="text" placeholder="123 Ocean Ave" />
+      <label>Host Phone Number</label>
+      <input id="prop-host-phone" type="tel" placeholder="+15551234567" />
+      <button onclick="createProperty()">Create Property</button>
+      <div id="prop-response" class="response"></div>
+    </div>
+
+    <!-- Request Reservation -->
+    <div class="card">
+      <h2>2. Request a Reservation</h2>
+      <p class="hint">The guest requests to book the property. The host will receive an SMS.</p>
+      <label>Property ID</label>
+      <input id="res-property-id" type="text" placeholder="Auto-filled after step 1" />
+      <label>Guest Name</label>
+      <input id="res-guest-name" type="text" placeholder="Jane Doe" />
+      <label>Guest Phone Number</label>
+      <input id="res-guest-phone" type="tel" placeholder="+15559876543" />
+      <label>Check-in Date</label>
+      <input id="res-check-in" type="date" />
+      <label>Check-out Date</label>
+      <input id="res-check-out" type="date" />
+      <button onclick="createReservation()">Request Reservation</button>
+      <div id="res-response" class="response"></div>
+    </div>
+
+    <!-- Check Status -->
+    <div class="card">
+      <h2>3. Check Reservation Status</h2>
+      <p class="hint">Look up the current status of a reservation (pending, accepted, or rejected).</p>
+      <label>Reservation ID</label>
+      <input id="status-res-id" type="text" placeholder="Auto-filled after step 2" />
+      <button onclick="checkStatus()">Check Status</button>
+      <div id="status-response" class="response"></div>
+    </div>
+
+  </div>
+
+  <script>
+    function showResponse(id, data, ok) {
+      const el = document.getElementById(id);
+      el.textContent = JSON.stringify(data, null, 2);
+      el.className = 'response ' + (ok ? 'success' : 'error');
+      el.style.display = 'block';
+    }
+
+    async function createProperty() {
+      const body = {
+        name: document.getElementById('prop-name').value,
+        address: document.getElementById('prop-address').value,
+        hostPhone: document.getElementById('prop-host-phone').value,
+      };
+      try {
+        const res = await fetch('/properties', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        showResponse('prop-response', data, res.ok);
+        if (res.ok && data.property?.id) {
+          document.getElementById('res-property-id').value = data.property.id;
+        }
+      } catch (e) {
+        showResponse('prop-response', { error: e.message }, false);
+      }
+    }
+
+    async function createReservation() {
+      const body = {
+        propertyId: document.getElementById('res-property-id').value,
+        guestName: document.getElementById('res-guest-name').value,
+        guestPhone: document.getElementById('res-guest-phone').value,
+        checkIn: document.getElementById('res-check-in').value,
+        checkOut: document.getElementById('res-check-out').value,
+      };
+      try {
+        const res = await fetch('/reservations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        showResponse('res-response', data, res.ok);
+        if (res.ok && data.reservation?.id) {
+          document.getElementById('status-res-id').value = data.reservation.id;
+        }
+      } catch (e) {
+        showResponse('res-response', { error: e.message }, false);
+      }
+    }
+
+    async function checkStatus() {
+      const id = document.getElementById('status-res-id').value;
+      try {
+        const res = await fetch(`/reservations/${id}`);
+        const data = await res.json();
+        showResponse('status-response', data, res.ok);
+      } catch (e) {
+        showResponse('status-response', { error: e.message }, false);
+      }
+    }
+  </script>
+</body>
+</html>
