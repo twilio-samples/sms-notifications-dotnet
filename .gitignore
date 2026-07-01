@@ -1,0 +1,16 @@
+# Credentials — never commit
+appsettings.json
+
+# Build output
+bin/
+obj/
+
+# macOS
+.DS_Store
+
+# Rider
+.idea/
+
+# Visual Studio
+.vs/
+*.user
